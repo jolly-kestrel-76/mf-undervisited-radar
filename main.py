@@ -22,11 +22,15 @@ How it works
     the fit, the favourites share, the session length, the log level,
     the week gauge, the last day's jump against the typical day and the
     biggest day's spike over the median day.  Games with at most four
-    live days (fresh launches) use a second, smaller regression where
-    the short slope, favourites share and session length do the work.
+    live days (fresh launches) use a second, smaller regression over
+    the same momentum family - both slopes, favourites share, session
+    length, log level, the gauge, the last day's jump and the spike -
+    because a launch's last week is nearly all the history it has, and
+    leaving that slope out (as an earlier version of this entry did)
+    under-forecast every fast-climbing launch in the practice weeks.
     Both regressions were fitted here on the 12 public practice
-    snapshots; leave-one-week-out refits pass 10 of the 12 at the 0.4
-    bar (mean score 0.61), so the rule is not memorising one week.
+    snapshots; leave-one-week-out refits pass 11 of the 12 at the 0.4
+    bar (mean score 0.63), so the rule is not memorising one week.
 3.  Shortlist.  Games are ordered by forecast gain divided by the visits
     they still need to reach 100,000; only ratios above 0.40 are kept.
     The list is capped by the week gauge - 3 names in a quiet week, 7 in
@@ -52,10 +56,12 @@ MIN_RATIO = 0.40       # keep picks with forecast gain / needed > this
 
 # Ridge coefficients fitted on the 12 practice snapshots (lambda = 2).
 # Fresh launches, features:
-#   [1, growth, favourites share, session/10, log level, age<=1, gauge]
-W_NEW = [-0.6754673132168423, 1.9128641642800324, 0.43688881349810205,
-         0.4293951474400812, -0.19405485764486993, 0.42300390289135137,
-         1.0562871990815108]
+#   [1, growth, growth (last 7d), favourites share, session/10,
+#    log level, age<=1, gauge, log last-day jump, log spike]
+W_NEW = [-0.7663099687883774, 0.7618580371332893, 1.397305246876727,
+         0.37861728212725887, 0.4022991279765909, -0.17399657805237298,
+         0.5638269165068618, 0.9367541669974754, 0.9055477847544525,
+         0.45419258436720245]
 # Established games, features:
 #   [1, growth, growth (last 7d), scatter, favourites share, session/10,
 #    log level, gauge, log last-day jump, log spike]
@@ -154,8 +160,11 @@ def week_ratio(games):
 
 
 def design_new(f):
-    return [1.0, f["growth"], f["favshare"], f["session"] / 10.0,
-            f["loglevel"], 1.0 if f["age"] <= 1 else 0.0, f["wr"]]
+    return [1.0, f["growth"], f["growth7"], f["favshare"],
+            f["session"] / 10.0, f["loglevel"],
+            1.0 if f["age"] <= 1 else 0.0, f["wr"],
+            min(2.0, math.log(max(1.0, f["jump"]))),
+            min(3.0, math.log(max(1.0, f["peak"])))]
 
 
 def design_est(f):

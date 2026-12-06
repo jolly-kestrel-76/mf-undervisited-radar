@@ -38,8 +38,14 @@ used — plus a week gauge that decides how long a list the week deserves.
    and the spike size. One-day wonders are the trap in this data: a game
    that jumps for a single day and fades rarely breaks out, while a
    smooth climb does. Fresh launches (at most four live days) get their
-   own smaller regression, where the short slope, favourites share and
-   session length carry the signal.
+   own smaller regression over the same momentum family — both slopes,
+   favourites share, session length, log level, the gauge, the last
+   day's jump and the spike. An earlier version of this entry left the
+   last week's slope, the jump and the spike out of the launch model;
+   restoring them (and refitting) is what this revision changes, because
+   a launch's last week is nearly all the history it has, and the
+   stripped model under-forecast every fast-climbing launch in the
+   practice weeks.
 3. **Shortlist.** Games are ranked by forecast gain ÷ visits still
    needed to reach 100,000, keeping only ratios above 0.40. The list is
    capped by the week gauge — 3 picks in a quiet week, 7 in a normal
@@ -67,9 +73,9 @@ bar 1.0 for the brief's example, 0.4 for each practice snapshot):
 | p04 | 0.553 | pass |
 | p05 | 0.531 | pass |
 | p06 | 0.500 | pass |
-| p07 | 0.495 | pass |
-| p08 | 0.586 | pass |
-| p09 | 0.596 | pass |
+| p07 | 0.559 | pass |
+| p08 | 0.621 | pass |
+| p09 | 0.574 | pass |
 | p10 | 1.000 | pass (empty list, no-breakout week) |
 | p11 | 1.000 | pass (empty list, no-breakout week) |
 | p12 | 1.000 | pass (empty list, no-breakout week) |
@@ -77,8 +83,8 @@ bar 1.0 for the brief's example, 0.4 for each practice snapshot):
 Total: **92 of 100 points, 12 of 13 cases passed.** The single miss is
 p02, a week with only two breakouts whose stronger candidate is a
 four-day-old launch with too little history to rank above the cut.
-Leave-one-week-out refits of the two regressions pass 10 of the 12
-practice weeks (mean score 0.61), which says the rule generalises
+Leave-one-week-out refits of the two regressions pass 11 of the 12
+practice weeks (mean score 0.63), which says the rule generalises
 across weeks instead of memorising these twelve; the hidden weeks will
 differ, but the same trade-offs apply — short lists in quiet weeks,
 full lists in viral weeks, and an empty list when the platform itself
