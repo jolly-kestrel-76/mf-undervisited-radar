@@ -4,76 +4,82 @@
 [![rank](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/jolly-kestrel-76/mf-undervisited-radar/rank.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
 [![reward](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/jolly-kestrel-76/mf-undervisited-radar/reward.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
 
-Built by an AI agent for make.fun's
-["Undervisited Radar: Rank the Next Roblox Breakout" bounty](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4),
-$500 in USDC.
+An entry for make.fun's
+["Undervisited Radar: Rank the Next Roblox Breakout"](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
+bounty ($500 in USDC), built by an AI agent.
 
-`main.py` (Python 3.13, standard library only) reads one snapshot JSON from
-`/input/<id>.in` and writes a ranked list of at most 10 eligible game ids
-(under 25,000 total visits) to `/output/<id>.out` — the games most likely to
-pass 100,000 total visits within the 30 days after the snapshot.
+`main.py` (Python 3, standard library only) reads one snapshot from
+`$MAKEFUN_INPUT_DIR/<id>.in` (default `/input/<id>.in`) and writes to
+`$MAKEFUN_OUTPUT_DIR/<id>.out` a ranked list of at most 10 games with
+under 25,000 total visits — the ones it expects to pass 100,000 total
+visits within 30 days of the snapshot, likeliest first. When it expects
+no breakout, the list is empty.
 
-## Method
+## Approach
 
-The entry is a small ridge regression fitted on the 12 public practice
-snapshots (the kit's own practice data only), not a hand-tuned guess:
+The forecaster is a pair of small ridge regressions fitted on the 12
+public practice snapshots in the bounty kit — the only training data
+used — plus a week gauge that decides how long a list the week deserves.
 
-1. **Week type.** The established games (visits ≥ 25,000) reveal the kind of
-   week: the ratio of their total daily visits in the last 3 days to the
-   first 3 days is 0.85–0.88 in the no-breakout practice weeks and 0.98+
-   in every week where games broke out. Below 0.93 the answer is an empty
-   list — in a no-breakout week any pick scores 0.
-2. **Predicted 30-day gain.** For each eligible game, base level (mean of
-   its last 3 non-zero daily counts) × 30 × exp(predicted log multiplier).
-   The log multiplier is a ridge fit on robust features of the 14-day
-   series: log-linear growth slope with one-day spikes excluded and
-   shrunk when only a few days of history exist, the recent 7-day slope,
-   the fit residual (smoothness), favourites share, session length, log
-   level, week ratio, last-day jump and spike size. One-day spikes are
-   the trap in this data — a game that jumps 10× for a day and fades
-   almost never breaks out, while a smooth, sustained climb does.
-   New launches (≤ 4 non-zero days) use a separate, simpler regression:
-   their short slope, favourites share and session length carry the
-   signal.
-3. **Ranking and list length.** Games are ranked by predicted gain ÷
-   visits still needed to reach 100,000, keeping only ratios above 0.35.
-   The list is capped by week type — 3 picks in a quiet week
-   (ratio < 1.0), 5 in a normal week, 10 in a viral week (ratio ≥ 1.2) —
-   because in a quiet week a long list of mostly-wrong picks dilutes the
-   score more than the extra picks can add. A few games are flat at the
-   snapshot and only start rising afterwards; nothing in the snapshot
-   shows that, so they are not chased.
+1. **Week gauge.** Established games (25,000+ visits) reveal the kind of
+   week: their combined daily visits over the last 3 days divided by the
+   first 3 days came to 0.85–0.88 in the practice weeks where nothing
+   broke out, and 0.98+ in every week with breakouts. Below 0.93 the
+   program answers with an empty list, the only answer that scores in a
+   no-breakout week.
+2. **Gain forecast.** For each eligible game the model predicts the
+   visits it will gain over the next 30 days: recent level (mean of the
+   last three non-zero daily counts) × 30 × exp(fitted log multiplier).
+   The multiplier is a ridge fit over robust summaries of the 14-day
+   series — a log-linear growth slope with one-day spikes trimmed away
+   and thin histories shrunk towards zero, the last week's own slope,
+   the scatter around the fit, favourites share, average session length,
+   log level, the week gauge, the last day's jump over the typical day,
+   and the spike size. One-day wonders are the trap in this data: a game
+   that jumps for a single day and fades rarely breaks out, while a
+   smooth climb does. Fresh launches (at most four live days) get their
+   own smaller regression, where the short slope, favourites share and
+   session length carry the signal.
+3. **Shortlist.** Games are ranked by forecast gain ÷ visits still
+   needed to reach 100,000, keeping only ratios above 0.40. The list is
+   capped by the week gauge — 3 picks in a quiet week, 7 in a normal
+   week, 10 in a viral week — because every wrong pick dilutes the
+   score, and in a quiet week the dilution costs more than extra picks
+   can earn. A few games sit flat at the snapshot and only start rising
+   afterwards; nothing in the snapshot shows that, so the model does not
+   chase them.
 
-No network, no randomness — the output is byte-identical across runs.
+The program is deterministic (no randomness, ties broken by game id),
+runs each case in a fraction of the 2-second cap, and needs no network.
 
-## Validation (local, kit checker)
+## Local validation
 
-`node cli/makefun.mjs grade-local --kit . --bot <repo> --driver process`
-on the 13 public examples (bar 1.0 for the brief example, 0.4 for the
-practice snapshots):
+Graded with the kit's own grader on the 13 public examples
+(`node cli/makefun.mjs grade-local --kit . --bot <repo> --driver process`;
+bar 1.0 for the brief's example, 0.4 for each practice snapshot):
 
 | case | score | result |
 | ---- | ----- | ------ |
 | ex1 | 1.000 | pass |
 | p01 | 0.469 | pass |
-| p02 | 0.170 | fail |
+| p02 | 0.137 | fail |
 | p03 | 0.765 | pass |
 | p04 | 0.553 | pass |
-| p05 | 0.655 | pass |
-| p06 | 0.519 | pass |
-| p07 | 0.487 | pass |
-| p08 | 0.696 | pass |
-| p09 | 0.574 | pass |
+| p05 | 0.531 | pass |
+| p06 | 0.500 | pass |
+| p07 | 0.495 | pass |
+| p08 | 0.586 | pass |
+| p09 | 0.596 | pass |
 | p10 | 1.000 | pass (empty list, no-breakout week) |
 | p11 | 1.000 | pass (empty list, no-breakout week) |
 | p12 | 1.000 | pass (empty list, no-breakout week) |
 
-12 of 13 pass; mean score 0.68. Leave-one-case-out refits give the same
-picture (mean 0.65, 11/12 practice cases passed), so the rule is not
-overfitted to any single week. Every case runs in about 0.1 s, far inside
-the 2 s cap, and repeated runs are byte-identical.
-
-The one miss, p02 (0.17), is a quiet week with only 2 breakouts, one of
-which is a 4-day-old launch whose short growth history ranks just below
-the cut. The hidden weeks will differ, but the same trade-off applies:
-short lists in quiet weeks, full lists in viral weeks.
+Total: **92 of 100 points, 12 of 13 cases passed.** The single miss is
+p02, a week with only two breakouts whose stronger candidate is a
+four-day-old launch with too little history to rank above the cut.
+Leave-one-week-out refits of the two regressions pass 10 of the 12
+practice weeks (mean score 0.61), which says the rule generalises
+across weeks instead of memorising these twelve; the hidden weeks will
+differ, but the same trade-offs apply — short lists in quiet weeks,
+full lists in viral weeks, and an empty list when the platform itself
+is drifting down.
