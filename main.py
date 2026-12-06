@@ -191,8 +191,11 @@ def rank(snapshot):
 def _find_case():
     if len(sys.argv) >= 3:
         return sys.argv[1], sys.argv[2]
-    in_dir = "/input"
-    out_dir = "/output"
+    # The grader mounts the case at /input and expects the answer at
+    # /output; under the local process driver those mounts are host
+    # directories named by MAKEFUN_INPUT_DIR / MAKEFUN_OUTPUT_DIR.
+    in_dir = os.environ.get("MAKEFUN_INPUT_DIR") or "/input"
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
     names = []
     if os.path.isdir(in_dir):
         names = sorted(n for n in os.listdir(in_dir) if n.endswith(".in"))
